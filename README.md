@@ -10,6 +10,7 @@
 
 | 方式 | 操作 |
 | --- | --- |
+| macOS 应用（推荐） | 双击 `dist/Markdown Flow Studio.app`，原生窗口直接打开，无需浏览器和本地服务 |
 | 双击启动（浏览器标签页） | 双击 `启动.command`，自动启动本地服务并打开浏览器 |
 | 双击启动（独立应用窗口） | 双击 `启动（应用窗口）.command`，以 Chrome 的 `--app` 模式打开无地址栏的独立窗口（观感接近原生应用） |
 | 命令行 | `node server.mjs --port 8080 --open`（零依赖 Node 静态服务器） |
@@ -17,6 +18,24 @@
 | 直接打开文件 | 浏览器里直接打开 `index.html`（`file://` 协议同样可用） |
 
 `启动.command` / `启动（应用窗口）.command` 会自动寻找可用的 Node（`PATH` 中的 `node`、`~/.local/opt/node-*/bin/node`、`/opt/homebrew/bin/node`、`/usr/local/bin/node`），找不到时回退到 `python3 -m http.server`。默认端口被占用时会自动顺延到下一个可用端口。
+
+## macOS 应用
+
+`dist/Markdown Flow Studio.app` 是用 Swift + AppKit + WKWebView 封装的原生应用（通用二进制，支持 Apple Silicon 与 Intel Mac，要求 macOS 13 及以上）。应用完全离线运行，所有页面资源打包在 `Contents/Resources/app/` 内，通过自定义协议 `mfs://app/` 加载，不依赖 Node、浏览器或任何本地端口。
+
+- **双击即用**：直接把 `.app` 拖进「应用程序」文件夹即可；`dist/Markdown Flow Studio-macOS.zip` 是便于拷贝/分发的压缩包，解压后同样是这个 `.app`。
+- **原生交互**：保存 `.md` / 导出 HTML / SVG / PNG 使用系统保存面板；「打印 / PDF」使用系统打印面板（可另存为 PDF）；确认框、提示框、打开文件面板均为系统原生对话框。
+- **菜单与快捷键**：菜单栏提供 文件（新建 ⌘N / 打开 ⌘O / 保存 ⌘S / 导出 HTML / 打印 ⌘P）、编辑、显示（重新载入 ⌘R / 切换全屏 ⌃⌘F）、窗口 菜单；`Esc` 关闭灯箱。
+- **数据位置**：编辑内容与界面设置保存在应用自己的 WebKit 本地存储中（`~/Library/WebKit/com.renzhifan.markdown-flow-studio/`），退出应用时也会自动落盘，下次打开继续上次内容。
+- **签名说明**：`dist/` 里的应用为 ad-hoc 临时签名，本机可直接双击打开；若通过微信/AirDrop 等渠道拷到其他 Mac，首次打开需右键 → 打开，或执行 `xattr -dr com.apple.quarantine "/Applications/Markdown Flow Studio.app"`。
+
+重新构建：
+
+```bash
+./build-macos-app.sh
+```
+
+脚本会编译 `macos/main.swift`（`swiftc`，arm64 + x86_64 合并为通用二进制）、复制网页资源与 `macos/Info.plist`、由 `macos/AppIcon.png` 生成 `AppIcon.icns`、ad-hoc 签名并输出 `dist/Markdown Flow Studio.app` 与 `dist/Markdown Flow Studio-macOS.zip`。需要 macOS 13+ 与 Xcode 命令行工具（`xcode-select --install`，提供 `swiftc` / `sips` / `iconutil` / `codesign`）。修改 `js/`、`css/`、`index.html` 后重新运行一次脚本即可更新应用。
 
 ## 部署到服务器 / 内网
 
@@ -87,6 +106,14 @@ markdown-flow-studio/
 ├── server.mjs                 # 零依赖本地静态服务器
 ├── 启动.command               # 双击启动（浏览器标签页）
 ├── 启动（应用窗口）.command    # 双击启动（Chrome 独立应用窗口）
+├── build-macos-app.sh         # 构建 macOS 应用脚本
+├── macos/
+│   ├── main.swift             # 原生外壳（WKWebView、菜单、保存/打印/对话框、mfs:// 资源协议）
+│   ├── Info.plist             # 应用包信息
+│   ├── AppIcon.svg / AppIcon.png  # 应用图标源文件（PNG 用于生成 icns）
+├── dist/                      # 构建产物（不纳入 git）
+│   ├── Markdown Flow Studio.app
+│   └── Markdown Flow Studio-macOS.zip
 ├── samples/demo.md            # 示例文档
 └── vendor/                    # 本地化的第三方库
     ├── mermaid.min.js         # Mermaid 11.17.2
@@ -98,5 +125,6 @@ markdown-flow-studio/
 
 ## 说明
 
-- 保存 / 打开使用浏览器的文件下载与文件选择能力；自动保存只在当前浏览器本地（`localStorage`），清除站点数据会一并清除。
+- 浏览器方式下，保存 / 打开使用浏览器的文件下载与文件选择能力；macOS 应用内则使用系统原生的保存/打开/打印面板。
+- 自动保存只在当前浏览器或应用本地（`localStorage`），清除站点数据或删除应用的 WebKit 数据目录会一并清除。
 - 导出 PNG 使用 `data:` URL 加载 SVG 再绘制到 Canvas，以兼容 Mermaid 的 `<foreignObject>` 标签渲染（不会出现跨域画布污染）。

@@ -115,7 +115,31 @@
     return Promise.resolve();
   }
 
+  function nativeBridge() {
+    return (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mfs) || null;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        const result = String(reader.result || '');
+        resolve(result.slice(result.indexOf(',') + 1));
+      };
+      reader.onerror = function () { reject(reader.error || new Error('文件读取失败')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
   function downloadBlob(blob, filename) {
+    const bridge = nativeBridge();
+    if (bridge) {
+      // macOS 应用内通过原生保存面板选择保存位置
+      blobToBase64(blob).then(function (base64) {
+        bridge.postMessage({ action: 'save', filename: filename, mime: blob.type || '', base64: base64 });
+      }).catch(function () { showToast('导出失败：无法读取文件内容'); });
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -874,7 +898,11 @@
 
   function printDocument() {
     if (lb.isOpen) closeLightbox();
-    setTimeout(function () { window.print(); }, 60);
+    const bridge = nativeBridge();
+    setTimeout(function () {
+      if (bridge) bridge.postMessage({ action: 'print' });
+      else window.print();
+    }, 60);
   }
 
   /* ------------------------------------------------------------------------
