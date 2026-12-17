@@ -24,7 +24,7 @@
 `dist/Markdown Flow Studio.app` 是用 Swift + AppKit + WKWebView 封装的原生应用（通用二进制，支持 Apple Silicon 与 Intel Mac，要求 macOS 13 及以上）。应用完全离线运行，所有页面资源打包在 `Contents/Resources/app/` 内，通过自定义协议 `mfs://app/` 加载，不依赖 Node、浏览器或任何本地端口。
 
 - **双击即用**：直接把 `.app` 拖进「应用程序」文件夹即可；`dist/Markdown Flow Studio-macOS.zip` 是便于拷贝/分发的压缩包，解压后同样是这个 `.app`。
-- **首次获取**：`dist/` 是本地构建产物、不纳入 git。从仓库 clone 或拉取最新代码后，在项目根目录运行一次 `./build-macos-app.sh` 即可生成上述 `.app` 与 `.zip`（仅浏览器方式使用时无需构建）。
+- **获取方式**：仓库已附带构建好的 `dist/`（`.app` 与 `.zip`），clone 后即可直接使用；也可以随时运行 `./build-macos-app.sh` 重新生成。
 - **原生交互**：保存 `.md` / 导出 HTML / SVG / PNG 使用系统保存面板；「打印 / PDF」使用系统打印面板（可另存为 PDF）；确认框、提示框、打开文件面板均为系统原生对话框。
 - **菜单与快捷键**：菜单栏提供 文件（新建 ⌘N / 打开 ⌘O / 保存 ⌘S / 导出 HTML / 打印 ⌘P）、编辑、显示（重新载入 ⌘R / 切换全屏 ⌃⌘F）、窗口 菜单；`Esc` 关闭灯箱。
 - **数据位置**：编辑内容与界面设置保存在应用自己的 WebKit 本地存储中（`~/Library/WebKit/com.renzhifan.markdown-flow-studio/`），退出应用时也会自动落盘，下次打开继续上次内容。
@@ -107,13 +107,13 @@ markdown-flow-studio/
 ├── server.mjs                 # 零依赖本地静态服务器
 ├── 启动.command               # 双击启动（浏览器标签页）
 ├── 启动（应用窗口）.command    # 双击启动（Chrome 独立应用窗口）
-├── .gitignore                 # 忽略 dist/ 与 .DS_Store
+├── .gitignore                 # 忽略 .DS_Store
 ├── build-macos-app.sh         # 构建 macOS 应用脚本
 ├── macos/
 │   ├── main.swift             # 原生外壳（WKWebView、菜单、保存/打印/对话框、mfs:// 资源协议）
 │   ├── Info.plist             # 应用包信息
 │   ├── AppIcon.svg / AppIcon.png  # 应用图标源文件（PNG 用于生成 icns）
-├── dist/                      # 构建产物（不纳入 git）
+├── dist/                      # 构建产物（随仓库提供，可用脚本重新生成）
 │   ├── Markdown Flow Studio.app
 │   └── Markdown Flow Studio-macOS.zip
 ├── samples/demo.md            # 示例文档
