@@ -24,6 +24,7 @@
 `dist/Markdown Flow Studio.app` 是用 Swift + AppKit + WKWebView 封装的原生应用（通用二进制，支持 Apple Silicon 与 Intel Mac，要求 macOS 13 及以上）。应用完全离线运行，所有页面资源打包在 `Contents/Resources/app/` 内，通过自定义协议 `mfs://app/` 加载，不依赖 Node、浏览器或任何本地端口。
 
 - **双击即用**：直接把 `.app` 拖进「应用程序」文件夹即可；`dist/Markdown Flow Studio-macOS.zip` 是便于拷贝/分发的压缩包，解压后同样是这个 `.app`。
+- **首次获取**：`dist/` 是本地构建产物、不纳入 git。从仓库 clone 或拉取最新代码后，在项目根目录运行一次 `./build-macos-app.sh` 即可生成上述 `.app` 与 `.zip`（仅浏览器方式使用时无需构建）。
 - **原生交互**：保存 `.md` / 导出 HTML / SVG / PNG 使用系统保存面板；「打印 / PDF」使用系统打印面板（可另存为 PDF）；确认框、提示框、打开文件面板均为系统原生对话框。
 - **菜单与快捷键**：菜单栏提供 文件（新建 ⌘N / 打开 ⌘O / 保存 ⌘S / 导出 HTML / 打印 ⌘P）、编辑、显示（重新载入 ⌘R / 切换全屏 ⌃⌘F）、窗口 菜单；`Esc` 关闭灯箱。
 - **数据位置**：编辑内容与界面设置保存在应用自己的 WebKit 本地存储中（`~/Library/WebKit/com.renzhifan.markdown-flow-studio/`），退出应用时也会自动落盘，下次打开继续上次内容。
@@ -106,6 +107,7 @@ markdown-flow-studio/
 ├── server.mjs                 # 零依赖本地静态服务器
 ├── 启动.command               # 双击启动（浏览器标签页）
 ├── 启动（应用窗口）.command    # 双击启动（Chrome 独立应用窗口）
+├── .gitignore                 # 忽略 dist/ 与 .DS_Store
 ├── build-macos-app.sh         # 构建 macOS 应用脚本
 ├── macos/
 │   ├── main.swift             # 原生外壳（WKWebView、菜单、保存/打印/对话框、mfs:// 资源协议）
@@ -122,6 +124,14 @@ markdown-flow-studio/
     ├── highlight.min.js       # Highlight.js 11.11.1 + 亮/暗配色
     └── codemirror.min.js      # CodeMirror 5.65.21 + Markdown/GFM 模式与插件
 ```
+
+## 常见问题
+
+- **双击 `.app` 提示「无法打开 / 来自身份不明的开发者」**：应用是 ad-hoc 签名，本机构建的版本可直接打开；从其他渠道拷贝来的版本首次需右键 → 打开，或执行 `xattr -dr com.apple.quarantine "/Applications/Markdown Flow Studio.app"`。
+- **如何清空应用内的自动保存内容**：菜单「文件 → 新建文档」得到空白文档，工具栏「示例」可恢复示例文档；彻底清除可退出应用后删除 `~/Library/WebKit/com.renzhifan.markdown-flow-studio/`。
+- **Windows / Linux 怎么用**：两者均使用浏览器方式——`node server.mjs --port 8080 --open`（或 `python3 -m http.server 8080`）后访问 `http://127.0.0.1:8080/`，也可以直接双击 `index.html`。
+- **浏览器要求**：需要支持 ES2020 与 Mermaid 11 的现代浏览器（Chrome / Edge / Safari 15+ / Firefox）。
+- **打印为 PDF 时图表被截断**：打印样式已按 A4 优化（横向适应、图表/表格/代码块尽量避免跨页），建议使用应用内「打印 / PDF」或浏览器打印对话框，纸张选 A4。
 
 ## 说明
 
