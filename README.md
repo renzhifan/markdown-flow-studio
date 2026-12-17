@@ -1,0 +1,102 @@
+# Markdown Flow Studio
+
+本地离线运行的 Markdown + Mermaid 实时预览工具。左侧编辑，右侧即时预览；支持复杂 Mermaid 流程图（判断分支、彩色分组、虚线依赖、多行标签、子图）、代码高亮、图表放大/缩放/平移、导出 SVG / PNG / 独立 HTML、打印或另存为 PDF。
+
+所有依赖库都放在 `vendor/` 目录里，不需要构建、不需要联网、不需要 `npm install`。
+
+## 快速开始
+
+任选一种方式：
+
+| 方式 | 操作 |
+| --- | --- |
+| 双击启动（浏览器标签页） | 双击 `启动.command`，自动启动本地服务并打开浏览器 |
+| 双击启动（独立应用窗口） | 双击 `启动（应用窗口）.command`，以 Chrome 的 `--app` 模式打开无地址栏的独立窗口（观感接近原生应用） |
+| 命令行 | `node server.mjs --port 8080 --open`（零依赖 Node 静态服务器） |
+| Python 备用 | `python3 -m http.server 8080 --bind 127.0.0.1`，然后访问 `http://127.0.0.1:8080/` |
+| 直接打开文件 | 浏览器里直接打开 `index.html`（`file://` 协议同样可用） |
+
+`启动.command` / `启动（应用窗口）.command` 会自动寻找可用的 Node（`PATH` 中的 `node`、`~/.local/opt/node-*/bin/node`、`/opt/homebrew/bin/node`、`/usr/local/bin/node`），找不到时回退到 `python3 -m http.server`。默认端口被占用时会自动顺延到下一个可用端口。
+
+## 部署到服务器 / 内网
+
+整个目录就是一份纯静态站点，把下列内容原样上传到任意静态托管即可（Nginx、Apache、对象存储、内网文件服务器等）：
+
+```
+index.html
+css/  js/  vendor/  samples/
+```
+
+Nginx 示例：
+
+```nginx
+server {
+    listen 80;
+    server_name md.example.com;
+    root /var/www/markdown-flow-studio;
+    index index.html;
+}
+```
+
+页面运行在浏览器端，不会向任何外部域名发起请求，可以完全断网使用。
+
+## 功能
+
+- **实时预览**：基于 Marked 渲染 Markdown，DOMPurify 过滤，Highlight.js 代码高亮；编辑后约 180ms 自动刷新。
+- **复杂 Mermaid 图表**：内置 Mermaid 11，`flowchart`、`sequenceDiagram`、`classDiagram`、`stateDiagram`、`erDiagram`、`gantt`、`pie`、`timeline`、`mindmap` 等均可直接写在 ```` ```mermaid ```` 代码块中。图表按原始尺寸渲染，超出预览区可横向滚动；勾选「适应宽度」后自动缩放到预览区宽度。
+- **图表工具条**：每张图表上方提供 放大查看 / 导出 SVG / 导出 PNG / 复制代码 / 定位源码（跳到编辑器对应行并高亮）。
+- **放大查看（灯箱）**：滚轮以光标为中心缩放、拖动平移、双击放大、适应窗口 / 1:1 还原，并可在灯箱内直接下载 SVG / PNG。点击预览区中的图也能打开灯箱。
+- **导出**：导出为可独立打开的 HTML（内联样式与 SVG，不依赖本工具）；图表可单独导出 SVG 或 2x 分辨率 PNG（保留图表背景色）；「打印 / PDF」按 A4 排版并避免图表、表格、代码块被跨页截断。
+- **图表主题**：跟随页面 / default / neutral / forest / dark / base 六种配色，切换后所有图表自动重绘。
+- **界面**：亮色 / 暗色模式；分栏 / 仅编辑 / 仅预览三种布局；可拖动分隔条调整宽度。
+- **文件与持久化**：新建、打开本地 `.md`、保存为 `.md`、拖拽 `.md` 到页面打开；编辑内容与界面设置自动保存到浏览器 `localStorage`，刷新不丢。
+- **快捷键**：`Cmd/Ctrl + S` 保存、`Cmd/Ctrl + O` 打开、`Cmd/Ctrl + P` 打印、`Esc` 关闭灯箱。
+
+## 写复杂流程图
+
+````markdown
+```mermaid
+flowchart TD
+    A["买家下单"] --> B{"商品是否在仓?"}
+    B -->|是| C["出库"]
+    B -->|否| D["采购入库"]
+    D --> C
+    M["前置：商品主数据"] -.-> C
+
+    classDef note fill:#fff4e1,stroke:#f0cf9a,color:#7a4a00
+    classDef decision fill:#f3e8ff,stroke:#c9a2ee,color:#5b2d8e
+    class A,D note
+    class B decision
+```
+````
+
+要点：
+
+- `{"...?"}` 表示判断菱形，`["..."]` 表示矩形；标签里用 `<br/>` 换行。
+- `-->|文字|` 是带标签的实线箭头，`-.->` 是虚线依赖。
+- `subgraph 名称 ... end` 用于分组；`classDef` + `class` 自定义节点配色。
+- 完整示例见 `samples/demo.md` 或页面工具栏的「示例」按钮。
+
+## 目录结构
+
+```
+markdown-flow-studio/
+├── index.html                 # 应用页面（含内置示例文档）
+├── css/style.css              # 全部样式（亮/暗主题、打印样式、灯箱）
+├── js/app.js                  # 应用逻辑（渲染管线、图表、灯箱、导入导出、持久化）
+├── server.mjs                 # 零依赖本地静态服务器
+├── 启动.command               # 双击启动（浏览器标签页）
+├── 启动（应用窗口）.command    # 双击启动（Chrome 独立应用窗口）
+├── samples/demo.md            # 示例文档
+└── vendor/                    # 本地化的第三方库
+    ├── mermaid.min.js         # Mermaid 11.17.2
+    ├── marked.min.js          # Marked 15.0.12
+    ├── purify.min.js          # DOMPurify 3.2.4
+    ├── highlight.min.js       # Highlight.js 11.11.1 + 亮/暗配色
+    └── codemirror.min.js      # CodeMirror 5.65.21 + Markdown/GFM 模式与插件
+```
+
+## 说明
+
+- 保存 / 打开使用浏览器的文件下载与文件选择能力；自动保存只在当前浏览器本地（`localStorage`），清除站点数据会一并清除。
+- 导出 PNG 使用 `data:` URL 加载 SVG 再绘制到 Canvas，以兼容 Mermaid 的 `<foreignObject>` 标签渲染（不会出现跨域画布污染）。

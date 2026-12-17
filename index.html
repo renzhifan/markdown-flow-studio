@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markdown Flow Studio · 本地 Markdown + Mermaid 实时预览</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M7 23V9h3.2l4.3 6.5L18.8 9H22v14h-3v-8.7l-3.8 5.5h-1.4L10 14.3V23H7z' fill='%23fff'/%3E%3Cpath d='M24.5 9h1.8v7.2H28l-2.6 4.3L22.8 16h1.7V9z' fill='%23c7d2fe'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/codemirror.min.css">
+  <link rel="stylesheet" href="vendor/hljs-github.min.css" id="hljs-light">
+  <link rel="stylesheet" href="vendor/hljs-github-dark.min.css" id="hljs-dark" disabled>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-layout="split">
+
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">M</span>
+      <span class="brand-name">Markdown Flow Studio</span>
+      <span class="brand-badge">本地离线</span>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="文档工具栏">
+      <button id="btn-new" class="tb-btn" type="button" title="新建空白文档">新建</button>
+      <button id="btn-open" class="tb-btn" type="button" title="打开本地 Markdown 文件 (⌘O / Ctrl+O)">打开</button>
+      <button id="btn-save" class="tb-btn" type="button" title="保存为 Markdown 文件 (⌘S / Ctrl+S)">保存</button>
+      <button id="btn-demo" class="tb-btn" type="button" title="载入内置示例文档">示例</button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <button id="btn-export-html" class="tb-btn" type="button" title="导出为可独立打开的 HTML 文件">导出 HTML</button>
+      <button id="btn-print" class="tb-btn" type="button" title="打印或另存为 PDF (⌘P / Ctrl+P)">打印 / PDF</button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <label class="tb-select" title="Mermaid 图表配色主题">
+        <span class="tb-label">图表主题</span>
+        <select id="sel-chart-theme">
+          <option value="auto">跟随页面</option>
+          <option value="default">默认</option>
+          <option value="neutral">中性</option>
+          <option value="forest">森林</option>
+          <option value="dark">暗色</option>
+          <option value="base">基础</option>
+        </select>
+      </label>
+      <label class="tb-check" title="开启后图表自动缩放到预览区宽度；关闭则保持原始尺寸，可横向滚动查看">
+        <input type="checkbox" id="chk-fit-width">
+        <span>适应宽度</span>
+      </label>
+      <button id="btn-theme" class="tb-btn" type="button" title="切换亮色 / 暗色界面">暗色模式</button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <div class="segmented" id="layout-switch" role="group" aria-label="视图布局">
+        <button type="button" data-layout="split" class="active" title="左右分栏">分栏</button>
+        <button type="button" data-layout="editor" title="仅显示编辑区">编辑</button>
+        <button type="button" data-layout="preview" title="仅显示预览区">预览</button>
+      </div>
+      <button id="btn-insert" class="tb-btn" type="button" title="在光标处插入一段 Mermaid 流程图模板">+ 流程图模板</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="editor-pane" aria-label="Markdown 编辑器">
+      <div id="editor-host"></div>
+    </section>
+    <div id="divider" role="separator" aria-orientation="vertical" title="拖动调整编辑区宽度"><span></span></div>
+    <section id="preview-pane" aria-label="预览区域">
+      <article id="preview" class="markdown-body"></article>
+    </section>
+  </main>
+
+  <footer id="statusbar">
+    <div class="status-left">
+      <span id="status-file">未命名.md</span>
+      <span class="status-dot">·</span>
+      <span id="status-stats">0 字 · 0 行 · 0 个图表</span>
+    </div>
+    <div class="status-right">
+      <span id="status-save">本地自动保存</span>
+      <span class="status-badge">纯本地 · 无需联网</span>
+    </div>
+  </footer>
+
+  <input type="file" id="file-input" accept=".md,.markdown,.mdown,.txt,text/markdown,text/plain" hidden>
+
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="图表放大预览">
+    <div class="lightbox-topbar">
+      <span class="lightbox-title" id="lightbox-title">图表预览</span>
+      <div class="lightbox-actions">
+        <button id="lb-zoom-out" type="button" title="缩小">－</button>
+        <span id="lb-zoom-label">100%</span>
+        <button id="lb-zoom-in" type="button" title="放大">＋</button>
+        <button id="lb-fit" type="button" title="缩放并居中到适应窗口">适应窗口</button>
+        <button id="lb-actual" type="button" title="以 100% 原始尺寸显示">1:1</button>
+        <span class="lb-sep" aria-hidden="true"></span>
+        <button id="lb-download-svg" type="button">下载 SVG</button>
+        <button id="lb-download-png" type="button">下载 PNG</button>
+        <button id="lb-close" type="button" title="关闭 (Esc)">关闭</button>
+      </div>
+    </div>
+    <div class="lightbox-viewport" id="lightbox-viewport">
+      <div class="lightbox-stage" id="lightbox-stage"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/highlight.min.js"></script>
+  <script src="vendor/codemirror.min.js"></script>
+  <script src="vendor/cm-xml.min.js"></script>
+  <script src="vendor/cm-javascript.min.js"></script>
+  <script src="vendor/cm-overlay.min.js"></script>
+  <script src="vendor/cm-markdown.min.js"></script>
+  <script src="vendor/cm-gfm.min.js"></script>
+  <script src="vendor/cm-closebrackets.min.js"></script>
+  <script src="vendor/cm-matchbrackets.min.js"></script>
+  <script src="vendor/cm-comment.min.js"></script>
+  <script src="vendor/mermaid.min.js"></script>
+  <script src="js/app.js"></script>
+
+  <script type="text/markdown" id="demo-doc"># Markdown Flow Studio
+
+本地离线运行的 Markdown 实时预览工具，支持 **Mermaid 复杂流程图**、代码高亮、导出 HTML 与打印 PDF。
+
+> 左侧编辑，右侧即时预览；所有内容只保存在浏览器本地，无需联网。
+
+## 一、示例：复杂流程图（顺丰仓配接口全流程）
+
+下面是一张包含**判断分支、跨分支跳转、彩色分组、虚线前置依赖**的复杂流程图，直接用 `mermaid` 代码块编写：
+
+```mermaid
+flowchart TD
+    A["买家在第三方平台下单"] --> B{"商品是否已在顺丰仓?"}
+    B -->|是| C["仓内库存建立<br/>RT_INVENTORY_QUERY_SERVICE 可查"]
+    B -->|否| D["商家 / 供应商备货入仓"]
+    D --> E["PURCHASE_ORDER_SERVICE<br/>入库单：采购入库 / 退货入库 / 调拨入库"]
+    E --> F["INBOUND_PUSH_SERVICE 入库单明细推送<br/>RECEIPT_SERIAL_NUMBER_SERVICE 入库序列号"]
+    F --> G["INBOUND_ORDER_STATUS_PUSH<br/>状态回传：收货完成 / 部分收货 / 异常"]
+    G --> H{"是否取消入库单?"}
+    H -->|否| C
+    H -->|部分收货需关单| I["CLOSE_PURCHASE_ORDER 入库单关单<br/>仅百川OMS"]
+    H -->|是 必须在收货前| J["CANCEL_PURCHASE_ORDER_SERVICE<br/>入库单取消"]
+    C --> K["INVENTORY_BALANCE_SERVICE<br/>每日库存对账推送"]
+    C --> L["SCC_SALE_ORDER_SERVICE<br/>出库单：销售出库，收件人=买家"]
+    M["前置：ITEM_SERVICE 商品主数据 必须先于出入库单<br/>ITEM_QUERY_SERVICE 校验 / ITEM_CHANGE_PUSH_SERVICE 回推<br/>CLOUD_PRINT_SERVICE 面单打印"] -.-> L
+    L --> N["顺丰仓作业：拣货 → 包装 → 发货确认"]
+    N --> O["PACKAGE_DETAIL_PUSH_SERVICE<br/>包裹查验状态推送"]
+    N --> P["OUTBOUND_DETAIL_PUSH_SERVICE<br/>出库明细三层 包裹层为最终事实"]
+    N --> Q{"取消 / 拦截时机?"}
+    Q -->|发货前| R["CANCEL_SALE_ORDER_SERVICE<br/>出库单取消"]
+    Q -->|发货后| S["INTERCEPT_SERVICE<br/>包裹拦截"]
+
+    classDef note fill:#fff4e1,stroke:#f0cf9a,color:#7a4a00
+    classDef decision fill:#f3e8ff,stroke:#c9a2ee,color:#5b2d8e
+    classDef service fill:#e8f0ff,stroke:#9fb9e8,color:#1f3b70
+    classDef danger fill:#ffecec,stroke:#eba5a5,color:#8a1f1f
+    classDef data fill:#fff3d6,stroke:#e8c27a,color:#7a5300
+    classDef ok fill:#e4f6e9,stroke:#8fca9f,color:#215c35
+
+    class A,D note
+    class B,H,Q decision
+    class E,F,G,L,N service
+    class I,J,R,S danger
+    class C,K data
+    class M,O,P ok
+```
+
+每个图表上方都有工具条：**放大查看**（支持滚轮缩放与拖动）、导出 **SVG / PNG**、**复制代码**、**定位源码**。
+
+## 二、更多 Mermaid 示例
+
+### 时序图
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant W as 编辑器
+    participant M as Mermaid 引擎
+    U->>W: 输入 Markdown
+    W->>M: 解析 mermaid 代码块
+    M-->>W: 返回 SVG
+    W-->>U: 实时刷新右侧预览
+    Note over W,M: 全部在浏览器本地完成
+```
+
+### 带子图的分支流程
+
+```mermaid
+flowchart LR
+    subgraph 收货
+        A1[预约送货] --> A2{质检是否通过?}
+    end
+    subgraph 上架
+        B1[生成上架单] --> B2[库位分配]
+    end
+    A2 -->|通过| B1
+    A2 -->|不通过| A3[退货处理]
+```
+
+Mermaid 还支持状态图、类图、ER 图、甘特图、饼图、时间线、思维导图等写法，都可以直接写在 mermaid 代码块里。
+
+## 三、Markdown 常用语法
+
+| 功能 | 写法 | 效果 |
+| --- | --- | --- |
+| 标题 | `## 标题` | 分级标题 |
+| 加粗 | `**文字**` | **文字** |
+| 行内代码 | `` `code` `` | `code` |
+| 任务列表 | `- [x] 已完成` | 勾选效果 |
+| 表格 | 竖线分隔 | 自动渲染 |
+
+- [x] 实时预览与本地自动保存
+- [x] 复杂 Mermaid 流程图渲染
+- [x] 图表放大、缩放、导出 SVG / PNG
+- [ ] 写下属于你自己的文档
+
+```js
+// 普通代码块同样支持语法高亮
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+```
+
+## 四、快捷键
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Cmd/Ctrl + S` | 保存为 .md 文件 |
+| `Cmd/Ctrl + O` | 打开本地 .md 文件 |
+| `Cmd/Ctrl + P` | 打印 / 另存为 PDF |
+| `Esc` | 关闭放大预览 |
+</script>
+</body>
+</html>
